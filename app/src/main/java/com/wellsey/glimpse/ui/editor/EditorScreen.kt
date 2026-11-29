@@ -203,7 +203,8 @@ fun EditorScreen(vm: GalleryViewModel, item: MediaItem, onClose: () -> Unit) {
                     .weight(1f)
                     .fillMaxWidth()
                     .background(MaterialTheme.colorScheme.surfaceContainerLowest)
-                    .padding(16.dp),
+                    // Extra room in crop mode so the handles aren't right against the screen edge.
+                    .padding(horizontal = if (tool == Tool.Crop) 28.dp else 16.dp, vertical = if (tool == Tool.Crop) 24.dp else 16.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 val bmp = displayed
