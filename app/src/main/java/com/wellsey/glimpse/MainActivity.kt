@@ -73,6 +73,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        Opening.play(this, savedInstanceState, R.raw.opening, 0xFF1B0E33.toInt())
 
         // Opened from another app ("Open with Glimpse") — show just that file.
         val external: MediaItem? = intent?.takeIf {
