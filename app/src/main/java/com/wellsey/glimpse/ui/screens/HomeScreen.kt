@@ -79,6 +79,7 @@ fun HomeScreen(
     onOpenRecent: () -> Unit = {},
     onOpenOldScreenshots: () -> Unit = {},
     onOpenSimilar: () -> Unit = {},
+    onSettings: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Photos) }
     val photosGrid = rememberLazyGridState()
@@ -103,7 +104,7 @@ fun HomeScreen(
                 .padding(bottom = padding.calculateBottomPadding())
         ) {
             when (tab) {
-                HomeTab.Photos -> PhotosTab(vm, access, onRequestMoreAccess, onOpen, photosGrid, onChooseFolders)
+                HomeTab.Photos -> PhotosTab(vm, access, onRequestMoreAccess, onOpen, photosGrid, onChooseFolders, onSettings)
                 HomeTab.Albums -> AlbumsScreen(
                     vm, onOpenAlbum, onOpenFavourites, onOpenVideos, onOpenTrash, onChooseFolders,
                     onOpenRecent, onOpenOldScreenshots, onOpenSimilar,
@@ -128,6 +129,7 @@ private fun PhotosTab(
     onOpen: (List<MediaItem>, Int) -> Unit,
     gridState: androidx.compose.foundation.lazy.grid.LazyGridState,
     onChooseFolders: () -> Unit,
+    onSettings: () -> Unit,
 ) {
     val context = LocalContext.current
     val media by vm.visibleMedia.collectAsStateWithLifecycle()
@@ -173,6 +175,10 @@ private fun PhotosTab(
                 DropdownMenuItem(
                     text = { Text("Refresh") },
                     onClick = { menu = false; vm.refresh() },
+                )
+                DropdownMenuItem(
+                    text = { Text("Settings") },
+                    onClick = { menu = false; onSettings() },
                 )
                 if (canAskManageMedia) {
                     DropdownMenuItem(

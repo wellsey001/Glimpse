@@ -107,6 +107,7 @@ private object Routes {
     const val OLD_SCREENSHOTS = "old-screenshots"
     const val SIMILAR = "similar"
     const val SLIDESHOW = "slideshow"
+    const val SETTINGS = "settings"
 }
 
 @Composable
@@ -260,6 +261,7 @@ private fun Gallery(vm: GalleryViewModel) {
                 onOpenRecent = { nav.navigate(Routes.RECENT) },
                 onOpenOldScreenshots = { nav.navigate(Routes.OLD_SCREENSHOTS) },
                 onOpenSimilar = { nav.navigate(Routes.SIMILAR) },
+                onSettings = { nav.navigate(Routes.SETTINGS) },
             )
         }
         composable(Routes.RECENT) {
@@ -291,6 +293,9 @@ private fun Gallery(vm: GalleryViewModel) {
         }
         composable(Routes.SLIDESHOW) {
             SlideshowScreen(vm, onClose = { nav.popBackStack() })
+        }
+        composable(Routes.SETTINGS) {
+            com.wellsey.glimpse.ui.screens.SettingsScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.FOLDERS) {
             FoldersScreen(vm, onBack = { nav.popBackStack() })
