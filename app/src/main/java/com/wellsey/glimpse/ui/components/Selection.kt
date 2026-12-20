@@ -79,6 +79,29 @@ fun shareItems(context: Context, items: List<MediaItem>) {
     context.startActivity(Intent.createChooser(intent, null))
 }
 
+private const val TINTO = "com.tinto.photoeditor"
+private const val SNIPPY = "com.wellsey001.snippy"
+
+/** True if the copy on the phone is new enough to take files from here. */
+private fun takes(context: Context, pkg: String, type: String): Boolean =
+    context.packageManager.queryIntentActivities(Intent(Intent.ACTION_SEND).setType(type).setPackage(pkg), 0).isNotEmpty()
+
+fun canTinto(context: Context, items: List<MediaItem>) = items.size == 1 && !items[0].isVideo && takes(context, TINTO, "image/jpeg")
+
+fun canSnippy(context: Context, items: List<MediaItem>) = items.isNotEmpty() && takes(context, SNIPPY, "video/mp4")
+
+/** Opens a photo in Tinto, or starts a Snippy video from photos and clips. */
+fun sendTo(context: Context, snippy: Boolean, items: List<MediaItem>) {
+    val uris = ArrayList<Uri>(items.map { it.uri })
+    val type = if (items.all { !it.isVideo }) "image/*" else if (items.all { it.isVideo }) "video/*" else "*/*"
+    val intent = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
+    else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+    intent.setPackage(if (snippy) SNIPPY else TINTO).setType(if (uris.size == 1) items[0].mimeType else type)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    intent.clipData = android.content.ClipData.newRawUri(null, uris[0]).apply { uris.drop(1).forEach { addItem(android.content.ClipData.Item(it)) } }
+    runCatching { context.startActivity(intent) }
+}
+
 private enum class FolderAction { Move, Copy }
 
 /**
@@ -131,6 +154,14 @@ fun SelectionTopBar(
                 Icon(Icons.Filled.MoreVert, "More")
             }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (canTinto(context, chosen)) DropdownMenuItem(
+                    text = { Text("Edit in Tinto") },
+                    onClick = { menu = false; sendTo(context, false, chosen) },
+                )
+                if (canSnippy(context, chosen)) DropdownMenuItem(
+                    text = { Text("Make a video in Snippy") },
+                    onClick = { menu = false; sendTo(context, true, chosen) },
+                )
                 DropdownMenuItem(
                     text = { Text("Select all") },
                     leadingIcon = { Icon(Icons.Filled.SelectAll, null) },

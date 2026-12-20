@@ -21,6 +21,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
+    <queries>
+        <package android:name="com.wellsey.knockoff" />
+        <package android:name="com.tinto.photoeditor" />
+        <package android:name="com.wellsey001.snippy" />
+    </queries>
+
     <application
         android:name=".GlimpseApp"
         android:allowBackup="true"
@@ -62,5 +68,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+        <!-- The link with Knock-Off: backups, the shared look, search and crash reports. It checks the caller is Knock-Off. -->
+        <provider
+            android:name="com.wellsey.glimpse.Suite"
+            android:authorities="com.wellsey.glimpse.suite"
+            android:exported="true"
+            android:initOrder="1000" />
     </application>
 </manifest>
