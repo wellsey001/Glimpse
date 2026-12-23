@@ -47,6 +47,7 @@ fun SettingsScreen(onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            com.wellsey.glimpse.SeasonalSetting(androidx.compose.ui.Modifier.padding(horizontal = androidx.compose.ui.unit.Dp(16f), vertical = androidx.compose.ui.unit.Dp(8f)))
             ListItem(
                 headlineContent = { Text("Opening animation") },
                 supportingContent = { Text("Plays when you open Glimpse") },

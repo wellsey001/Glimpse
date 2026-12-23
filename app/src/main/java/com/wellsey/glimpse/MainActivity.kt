@@ -84,12 +84,18 @@ class MainActivity : FragmentActivity() {
         }
 
         setContent {
+        androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
             GlimpseTheme {
+com.wellsey.glimpse.SeasonalTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
                     GlimpseRoot(vm, external)
                 }
             }
+}
+        
+            com.wellsey.glimpse.SeasonalLayer()
         }
+    }
     }
 }
 
