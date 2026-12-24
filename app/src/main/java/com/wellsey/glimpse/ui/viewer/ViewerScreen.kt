@@ -84,6 +84,7 @@ fun ViewerScreen(
     onEdit: (MediaItem) -> Unit,
     onSlideshow: () -> Unit = {},
 ) {
+    com.wellsey.glimpse.HideSeasonal()
     val items = vm.viewerItems
     val mode = vm.viewerMode
     if (items.isEmpty()) {

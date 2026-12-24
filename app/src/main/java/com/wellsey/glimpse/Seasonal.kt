@@ -46,6 +46,9 @@ import kotlin.math.sin
  * and Preview. Nothing here takes touches: it's drawn over the app and everything taps through.
  */
 object Seasonal {
+    /** How many full-screen photo or video pages are open: the snow and lights stay off while any are. */
+    var hiddenBy by androidx.compose.runtime.mutableIntStateOf(0)
+
     enum class Mode(val label: String) { AUTO("Auto"), OFF("Off"), PREVIEW("Preview") }
 
     private const val PREFS = "seasonal"
@@ -99,7 +102,7 @@ fun SeasonalTheme(content: @Composable () -> Unit) {
 fun SeasonalLayer(modifier: Modifier = Modifier, snow: Color = Color.White) {
     val ctx = LocalContext.current
     remember { Seasonal.load(ctx) }
-    if (!Seasonal.christmas) return
+    if (!Seasonal.christmas || Seasonal.hiddenBy > 0) return
     val t = rememberInfiniteTransition(label = "snow")
     val fall by t.animateFloat(0f, 1f, infiniteRepeatable(tween(14_000, easing = LinearEasing)), label = "fall")
     val glow by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600), RepeatMode.Reverse), label = "glow")
@@ -159,5 +162,14 @@ fun SeasonalSetting(modifier: Modifier = Modifier) {
                 FilterChip(selected = mode == m, onClick = { Seasonal.set(ctx, m) }, label = { Text(m.label) })
             }
         }
+    }
+}
+
+/** Put on a page to keep the snow and lights off while it's showing (photos, videos, slideshow, editor). */
+@Composable
+fun HideSeasonal() {
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        Seasonal.hiddenBy++
+        onDispose { Seasonal.hiddenBy-- }
     }
 }

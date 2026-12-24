@@ -64,6 +64,7 @@ import kotlinx.coroutines.delay
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SlideshowScreen(vm: GalleryViewModel, onClose: () -> Unit) {
+    com.wellsey.glimpse.HideSeasonal()
     val items = vm.slideshowItems
     if (items.isEmpty()) {
         LaunchedEffect(Unit) { onClose() }

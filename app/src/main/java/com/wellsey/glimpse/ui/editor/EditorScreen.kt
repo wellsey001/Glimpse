@@ -89,6 +89,7 @@ private const val SAVE_MAX = 4096
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditorScreen(vm: GalleryViewModel, item: MediaItem, onClose: () -> Unit) {
+    com.wellsey.glimpse.HideSeasonal()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
