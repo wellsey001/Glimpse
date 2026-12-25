@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,6 +78,8 @@ fun VideoPage(
         onDispose { player.release() }
     }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player.pause() }
+    // Start the video clean: no title bar, share button or controls until you tap.
+    LaunchedEffect(player) { chrome(false) }
 
     AndroidView(
         factory = { ctx ->
@@ -89,12 +92,17 @@ fun VideoPage(
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         keepScreenOn = isPlaying
                     }
+                    override fun onPlaybackStateChanged(state: Int) {
+                        // Bring the controls back when the video finishes so you can replay it.
+                        if (state == Player.STATE_ENDED) showController()
+                    }
                 })
                 setShowNextButton(false)
                 setShowPreviousButton(false)
                 setShowFastForwardButton(false)
                 setShowRewindButton(false)
-                controllerAutoShow = true
+                controllerAutoShow = false
+                hideController()
                 setControllerVisibilityListener(
                     PlayerView.ControllerVisibilityListener { visibility ->
                         chrome(visibility == View.VISIBLE)
