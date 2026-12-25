@@ -26,6 +26,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.media3.common.MediaItem as ExoMediaItem
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -81,6 +82,14 @@ fun VideoPage(
         factory = { ctx ->
             PlayerView(ctx).apply {
                 this.player = player
+                // Keep the screen awake while the video is actually playing; once it's paused
+                // or finished, the phone's normal screen timeout applies again.
+                keepScreenOn = player.isPlaying
+                player.addListener(object : Player.Listener {
+                    override fun onIsPlayingChanged(isPlaying: Boolean) {
+                        keepScreenOn = isPlaying
+                    }
+                })
                 setShowNextButton(false)
                 setShowPreviousButton(false)
                 setShowFastForwardButton(false)
