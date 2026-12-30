@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.Cloud
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -54,7 +55,9 @@ fun ImmichTab(
     vm: ImmichViewModel,
     onConnect: () -> Unit,
     onOpen: (Int) -> Unit,
+    onBackup: () -> Unit = {},
 ) {
+    val backup by com.wellsey.glimpse.data.immich.Backup.status.collectAsStateWithLifecycle()
     val account by vm.account.collectAsStateWithLifecycle()
     val items by vm.items.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
@@ -91,11 +94,18 @@ fun ImmichTab(
                     }
                 },
                 actions = {
+                    if (account != null) {
+                        IconButton(onClick = onBackup) {
+                            if (backup.running) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
+                            else Icon(androidx.compose.material.icons.Icons.Outlined.CloudUpload, "Backup")
+                        }
+                    }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More") }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         if (account != null) {
                             DropdownMenuItem(text = { Text("Refresh") }, onClick = { menu = false; vm.refresh() })
                         }
+                        DropdownMenuItem(text = { Text("Backup") }, onClick = { menu = false; onBackup() })
                         DropdownMenuItem(text = { Text("Server settings") }, onClick = { menu = false; onConnect() })
                     }
                 },

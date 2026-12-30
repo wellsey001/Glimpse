@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -265,6 +266,99 @@ object Immich {
         val m = parts[1].toLongOrNull() ?: 0
         val sec = parts[2].toDoubleOrNull() ?: 0.0
         return (h * 3600 + m * 60) * 1000 + (sec * 1000).toLong()
+    }
+
+    // ---------------------------------------------------------------- backup
+
+    /**
+     * Asks the server which of these files it already has. [checks] is (our id, SHA-1 hex).
+     * Returns the ids the server already has.
+     */
+    suspend fun alreadyOnServer(checks: List<Pair<String, String>>): Set<String> {
+        if (checks.isEmpty()) return emptySet()
+        val arr = JSONArray()
+        checks.forEach { (id, sum) -> arr.put(JSONObject().put("id", id).put("checksum", sum)) }
+        val res = postJson(need(), "/assets/bulk-upload-check", JSONObject().put("assets", arr))
+        val results = res.optJSONArray("results") ?: return emptySet()
+        val out = HashSet<String>()
+        for (i in 0 until results.length()) {
+            val r = results.optJSONObject(i) ?: continue
+            if (r.optString("action") == "reject" && r.optString("reason") == "duplicate") out += r.optString("id")
+        }
+        return out
+    }
+
+    /** Uploads one file. Returns true if it was new to the server, false if it was a duplicate. */
+    suspend fun upload(
+        context: Context,
+        file: LocalFile,
+        sha1: String,
+        deviceId: String,
+        favourite: Boolean,
+    ): Boolean = withContext(Dispatchers.IO) {
+        val a = need()
+        val resolver = context.contentResolver
+        val stream = object : okhttp3.RequestBody() {
+            override fun contentType() = file.mime.toMediaTypeOrNull()
+            override fun contentLength() = if (file.size > 0) file.size else -1
+            override fun writeTo(sink: okio.BufferedSink) {
+                resolver.openInputStream(file.uri)?.use { input ->
+                    val buf = ByteArray(256 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        sink.write(buf, 0, n)
+                    }
+                } ?: throw IOException("Couldn't read ${file.name}")
+            }
+        }
+        val created = Instant.ofEpochMilli(file.takenAt).toString()
+        val modified = Instant.ofEpochMilli(file.modifiedSec * 1000).toString()
+        val body = okhttp3.MultipartBody.Builder().setType(okhttp3.MultipartBody.FORM)
+            .addFormDataPart("deviceAssetId", "glimpse-${file.id}-${file.modifiedSec}")
+            .addFormDataPart("deviceId", deviceId)
+            .addFormDataPart("fileCreatedAt", created)
+            .addFormDataPart("fileModifiedAt", modified)
+            .addFormDataPart("filename", file.name)
+            .addFormDataPart("isFavorite", favourite.toString())
+            .apply { if (file.durationMs > 0) addFormDataPart("duration", formatDuration(file.durationMs)) }
+            .addFormDataPart("assetData", file.name, stream)
+            .build()
+        val (k, v) = authHeader(a)
+        val req = Request.Builder().url("${a.server}/api/assets")
+            .header(k, v)
+            .header("x-immich-checksum", sha1)
+            .post(body)
+            .build()
+        try {
+            uploadClient.newCall(req).execute().use { r ->
+                if (r.code == 401) throw ImmichException("Your Immich sign-in has expired. Connect again in Settings.")
+                if (!r.isSuccessful) throw ImmichException("Upload of ${file.name} failed (error ${r.code})")
+                val json = runCatching { JSONObject(r.body?.string().orEmpty()) }.getOrNull()
+                json?.optString("status") != "duplicate"
+            }
+        } catch (e: ImmichException) {
+            throw e
+        } catch (e: IOException) {
+            throw ImmichException("Lost connection to your Immich server")
+        }
+    }
+
+    /** Uploads can take a while for big videos. */
+    private val uploadClient: OkHttpClient by lazy {
+        OkHttpClient.Builder()
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .writeTimeout(5, TimeUnit.MINUTES)
+            .readTimeout(5, TimeUnit.MINUTES)
+            .build()
+    }
+
+    private fun formatDuration(ms: Long): String {
+        val h = ms / 3_600_000
+        val m = (ms / 60_000) % 60
+        val sec = (ms / 1000) % 60
+        val frac = ms % 1000
+        return "%d:%02d:%02d.%03d000".format(h, m, sec, frac)
     }
 
     // ---------------------------------------------------------------- URLs and grid items

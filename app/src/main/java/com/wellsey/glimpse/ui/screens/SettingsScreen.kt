@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -> Unit = {}) {
     val context = LocalContext.current
     var opening by remember { mutableStateOf(Opening.isOn(context)) }
     val version = remember {
@@ -55,6 +55,14 @@ fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}) {
                     Text(immichAccount?.let { "Connected to ${it.server.substringAfter("://")}" } ?: "Not connected")
                 },
                 modifier = Modifier.clickable(onClick = onImmich),
+            )
+            val backup by com.wellsey.glimpse.data.immich.Backup.settings.collectAsStateWithLifecycle()
+            ListItem(
+                headlineContent = { Text("Backup") },
+                supportingContent = {
+                    Text(if (backup.enabled) "On · ${backup.folders.size} folder${if (backup.folders.size == 1) "" else "s"}" else "Off")
+                },
+                modifier = Modifier.clickable(onClick = onBackup),
             )
             com.wellsey.glimpse.SeasonalSetting(androidx.compose.ui.Modifier.padding(horizontal = androidx.compose.ui.unit.Dp(16f), vertical = androidx.compose.ui.unit.Dp(8f)))
             ListItem(
