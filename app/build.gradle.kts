@@ -90,4 +90,6 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
     // Map of geotagged photos (OpenStreetMap, no API key needed)
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    // Talking to an Immich server
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }

@@ -13,6 +13,7 @@ class GlimpseApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.wellsey.glimpse.data.immich.Immich.init(this)
         // OpenStreetMap asks every app to identify itself; tiles are cached in app storage.
         val osm = Configuration.getInstance()
         osm.setUserAgentValue(packageName)
@@ -23,10 +24,14 @@ class GlimpseApp : Application(), ImageLoaderFactory {
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
             .components {
+                add(com.wellsey.glimpse.data.immich.ImmichThumbMapper())
                 add(ThumbFetcher.Factory())
                 add(ThumbKeyer())
                 add(ImageDecoderDecoder.Factory()) // animated GIF / WebP / HEIF
             }
+            // Photos from the Immich server: sign-in added automatically, kept in the disk cache.
+            .okHttpClient { com.wellsey.glimpse.data.immich.Immich.http }
+            .respectCacheHeaders(false)
             .crossfade(150)
             .build()
 }

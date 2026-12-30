@@ -114,6 +114,8 @@ private object Routes {
     const val SIMILAR = "similar"
     const val SLIDESHOW = "slideshow"
     const val SETTINGS = "settings"
+    const val IMMICH_CONNECT = "immich-connect"
+    const val IMMICH_VIEWER = "immich-viewer"
 }
 
 @Composable
@@ -193,9 +195,28 @@ private fun Gallery(vm: GalleryViewModel) {
         if (access != Access.None) vm.start()
     }
 
+    // First run: the setup guide (photo access, Immich, …).
+    var onboarded by rememberSaveable { mutableStateOf(com.wellsey.glimpse.ui.screens.Onboarding.isDone(context)) }
+    if (!onboarded) {
+        com.wellsey.glimpse.ui.screens.OnboardingScreen(
+            access = access,
+            onRequestAccess = { permissionLauncher.launch(mediaPermissions()) },
+            onFinish = {
+                com.wellsey.glimpse.ui.screens.Onboarding.setDone(context)
+                onboarded = true
+            },
+        )
+        return
+    }
+
     if (access == Access.None) {
         PermissionScreen(askedBefore) { permissionLauncher.launch(mediaPermissions()) }
         return
+    }
+
+    val immich: com.wellsey.glimpse.ui.immich.ImmichViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+    LaunchedEffect(Unit) {
+        immich.messages.collect { vm.message(it) }
     }
 
     val nav = rememberNavController()
@@ -268,6 +289,12 @@ private fun Gallery(vm: GalleryViewModel) {
                 onOpenOldScreenshots = { nav.navigate(Routes.OLD_SCREENSHOTS) },
                 onOpenSimilar = { nav.navigate(Routes.SIMILAR) },
                 onSettings = { nav.navigate(Routes.SETTINGS) },
+                immich = immich,
+                onImmichConnect = { nav.navigate(Routes.IMMICH_CONNECT) },
+                onImmichOpen = { index ->
+                    immich.openViewer(index)
+                    nav.navigate(Routes.IMMICH_VIEWER)
+                },
             )
         }
         composable(Routes.RECENT) {
@@ -301,7 +328,16 @@ private fun Gallery(vm: GalleryViewModel) {
             SlideshowScreen(vm, onClose = { nav.popBackStack() })
         }
         composable(Routes.SETTINGS) {
-            com.wellsey.glimpse.ui.screens.SettingsScreen(onBack = { nav.popBackStack() })
+            com.wellsey.glimpse.ui.screens.SettingsScreen(
+                onBack = { nav.popBackStack() },
+                onImmich = { nav.navigate(Routes.IMMICH_CONNECT) },
+            )
+        }
+        composable(Routes.IMMICH_CONNECT) {
+            com.wellsey.glimpse.ui.immich.ImmichConnectScreen(onBack = { nav.popBackStack() })
+        }
+        composable(Routes.IMMICH_VIEWER) {
+            com.wellsey.glimpse.ui.immich.ImmichViewer(immich, onBack = { nav.popBackStack() })
         }
         composable(Routes.FOLDERS) {
             FoldersScreen(vm, onBack = { nav.popBackStack() })

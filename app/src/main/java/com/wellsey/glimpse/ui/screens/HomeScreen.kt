@@ -19,6 +19,8 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.Cloud
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.PhotoAlbum
@@ -61,6 +63,7 @@ enum class HomeTab(val label: String, val icon: ImageVector, val selectedIcon: I
     Albums("Albums", Icons.Outlined.PhotoAlbum, Icons.Filled.PhotoAlbum),
     Map("Map", Icons.Outlined.Map, Icons.Filled.Map),
     Search("Search", Icons.Outlined.Search, Icons.Filled.Search),
+    Immich("Immich", Icons.Outlined.Cloud, Icons.Filled.Cloud),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -80,6 +83,9 @@ fun HomeScreen(
     onOpenOldScreenshots: () -> Unit = {},
     onOpenSimilar: () -> Unit = {},
     onSettings: () -> Unit = {},
+    immich: com.wellsey.glimpse.ui.immich.ImmichViewModel? = null,
+    onImmichConnect: () -> Unit = {},
+    onImmichOpen: (Int) -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Photos) }
     val photosGrid = rememberLazyGridState()
@@ -115,6 +121,9 @@ fun HomeScreen(
                     onOpenSingle = { item -> onOpen(listOf(item), 0) },
                 )
                 HomeTab.Search -> SearchScreen(vm, onOpen)
+                HomeTab.Immich -> immich?.let {
+                    com.wellsey.glimpse.ui.immich.ImmichTab(vm, it, onImmichConnect, onImmichOpen)
+                }
             }
         }
     }

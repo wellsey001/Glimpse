@@ -28,10 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import com.wellsey.glimpse.Opening
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}) {
     val context = LocalContext.current
     var opening by remember { mutableStateOf(Opening.isOn(context)) }
     val version = remember {
@@ -47,6 +48,14 @@ fun SettingsScreen(onBack: () -> Unit) {
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            val immichAccount by com.wellsey.glimpse.data.immich.Immich.account.collectAsStateWithLifecycle()
+            ListItem(
+                headlineContent = { Text("Immich server") },
+                supportingContent = {
+                    Text(immichAccount?.let { "Connected to ${it.server.substringAfter("://")}" } ?: "Not connected")
+                },
+                modifier = Modifier.clickable(onClick = onImmich),
+            )
             com.wellsey.glimpse.SeasonalSetting(androidx.compose.ui.Modifier.padding(horizontal = androidx.compose.ui.unit.Dp(16f), vertical = androidx.compose.ui.unit.Dp(8f)))
             ListItem(
                 headlineContent = { Text("Opening animation") },

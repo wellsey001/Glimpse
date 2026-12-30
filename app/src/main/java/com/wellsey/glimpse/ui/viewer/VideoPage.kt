@@ -34,6 +34,8 @@ import androidx.media3.ui.PlayerView
 import coil.compose.AsyncImage
 import com.wellsey.glimpse.data.MediaItem
 import com.wellsey.glimpse.data.MediaThumb
+import com.wellsey.glimpse.data.immich.Immich
+import com.wellsey.glimpse.data.immich.isRemote
 
 /**
  * A video page in the viewer. Only the page on screen gets a real player;
@@ -68,7 +70,19 @@ fun VideoPage(
     val context = LocalContext.current
     val chrome by rememberUpdatedState(onChromeChange)
     val player = remember(item.uri) {
-        ExoPlayer.Builder(context).build().apply {
+        val builder = ExoPlayer.Builder(context)
+        if (item.isRemote) {
+            // Videos on the Immich server need the sign-in sent along with every request.
+            val http = androidx.media3.datasource.DefaultHttpDataSource.Factory()
+                .setDefaultRequestProperties(mapOf(Immich.authHeader()))
+                .setAllowCrossProtocolRedirects(true)
+            builder.setMediaSourceFactory(
+                androidx.media3.exoplayer.source.DefaultMediaSourceFactory(
+                    androidx.media3.datasource.DefaultDataSource.Factory(context, http)
+                )
+            )
+        }
+        builder.build().apply {
             setMediaItem(ExoMediaItem.fromUri(item.uri))
             prepare()
             playWhenReady = true
