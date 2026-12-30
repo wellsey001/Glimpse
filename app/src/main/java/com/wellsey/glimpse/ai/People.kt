@@ -213,7 +213,7 @@ object People {
         val sums = ArrayList<FloatArray>()
         val members = ArrayList<MutableList<FaceRecord>>()
         val groupNames = ArrayList<String>()
-        for ((name, v) in named) { centres += v.copyOf(); sums += FloatArray(v.size); members += ArrayList(); groupNames += name }
+        for ((name, v) in named) { centres += v.copyOf(); sums += FloatArray(v.size); members.add(ArrayList()); groupNames += name }
         for (f in sorted) {
             val v = FloatArray(f.vector.size) { f.vector[it] / 127f }
             var best = -1; var bestSim = SAME_PERSON
@@ -224,7 +224,7 @@ object People {
                 if (s > bestSim) { bestSim = s; best = g }
             }
             if (best < 0) {
-                centres += v.copyOf(); sums += v.copyOf(); members += mutableListOf(f); groupNames += ""
+                centres += v.copyOf(); sums += v.copyOf(); members.add(mutableListOf(f)); groupNames += ""
             } else {
                 members[best] += f
                 val sum = sums[best]
