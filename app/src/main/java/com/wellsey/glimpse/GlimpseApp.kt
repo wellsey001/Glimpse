@@ -13,6 +13,7 @@ class GlimpseApp : Application(), ImageLoaderFactory {
 
     override fun onCreate() {
         super.onCreate()
+        com.wellsey.glimpse.ui.theme.Look.init(this)
         com.wellsey.glimpse.data.immich.Immich.init(this)
         com.wellsey.glimpse.data.immich.Backup.init(this)
         // OpenStreetMap asks every app to identify itself; tiles are cached in app storage.

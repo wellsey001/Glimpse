@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -90,13 +91,16 @@ fun MediaGrid(
         }
     }
     val selectionMode = selected.isNotEmpty()
+    val look by com.wellsey.glimpse.ui.theme.Look.grid.collectAsStateWithLifecycle()
+    val rounded = look == com.wellsey.glimpse.ui.theme.GridStyle.Rounded
+    val gap = if (rounded) 4.dp else 2.dp
 
     LazyVerticalGrid(
         columns = GridCells.Fixed(columns),
         state = state,
         contentPadding = contentPadding,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+        verticalArrangement = Arrangement.spacedBy(gap),
         modifier = modifier
             .fillMaxSize()
             .pinchToChangeColumns(columns, onColumnsChange),
@@ -149,6 +153,7 @@ fun MediaGrid(
                     selectionMode = selectionMode,
                     isFavorite = item.id in favorites,
                     badge = badge?.invoke(item),
+                    rounded = rounded,
                     onClick = { onClick(index) },
                     onLongClick = { onLongClick(index) },
                 )
@@ -167,9 +172,10 @@ fun MediaCell(
     badge: String?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    rounded: Boolean = false,
 ) {
     val inset by animateDpAsState(if (isSelected) 10.dp else 0.dp, label = "inset")
-    val corner by animateDpAsState(if (isSelected) 12.dp else 0.dp, label = "corner")
+    val corner by animateDpAsState(if (isSelected) 12.dp else if (rounded) 10.dp else 0.dp, label = "corner")
     Box(
         Modifier
             .aspectRatio(1f)
@@ -191,6 +197,7 @@ fun MediaCell(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .padding(inset)
+                    .clip(RoundedCornerShape(bottomStart = corner, bottomEnd = corner))
                     .background(
                         Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))
                     )

@@ -117,6 +117,7 @@ private object Routes {
     const val IMMICH_CONNECT = "immich-connect"
     const val IMMICH_VIEWER = "immich-viewer"
     const val BACKUP = "backup"
+    const val APPEARANCE = "appearance"
     const val IMMICH_COLLECTION = "immich-collection"
     const val IMMICH_SEARCH = "immich-search"
 }
@@ -339,7 +340,11 @@ private fun Gallery(vm: GalleryViewModel) {
                 onBack = { nav.popBackStack() },
                 onImmich = { nav.navigate(Routes.IMMICH_CONNECT) },
                 onBackup = { nav.navigate(Routes.BACKUP) },
+                onAppearance = { nav.navigate(Routes.APPEARANCE) },
             )
+        }
+        composable(Routes.APPEARANCE) {
+            com.wellsey.glimpse.ui.screens.AppearanceScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.IMMICH_CONNECT) {
             com.wellsey.glimpse.ui.immich.ImmichConnectScreen(onBack = { nav.popBackStack() })

@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -> Unit = {}, onAppearance: () -> Unit = {}) {
     val context = LocalContext.current
     var opening by remember { mutableStateOf(Opening.isOn(context)) }
     val version = remember {
@@ -48,6 +48,13 @@ fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -
         },
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
+            val themeMode by com.wellsey.glimpse.ui.theme.Look.mode.collectAsStateWithLifecycle()
+            val themePalette by com.wellsey.glimpse.ui.theme.Look.palette.collectAsStateWithLifecycle()
+            ListItem(
+                headlineContent = { Text("Appearance") },
+                supportingContent = { Text("Theme ${themeMode.label} · Colour ${themePalette.label}") },
+                modifier = Modifier.clickable(onClick = onAppearance),
+            )
             val immichAccount by com.wellsey.glimpse.data.immich.Immich.account.collectAsStateWithLifecycle()
             ListItem(
                 headlineContent = { Text("Immich server") },

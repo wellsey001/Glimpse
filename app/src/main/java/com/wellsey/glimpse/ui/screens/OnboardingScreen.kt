@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
@@ -64,7 +65,7 @@ object Onboarding {
     fun setDone(c: Context) = prefs(c).edit().putBoolean("onboarded", true).apply()
 }
 
-private const val STEPS = 4
+private const val STEPS = 5
 
 /**
  * First-run guide: what Glimpse does, photo access, connecting Immich (optional), done.
@@ -121,6 +122,7 @@ fun OnboardingScreen(
                     0 -> Welcome()
                     1 -> PhotosStep(access, onRequestAccess)
                     2 -> ImmichStep(onConnected = { step = 3 })
+                    3 -> LookStep()
                     else -> DoneStep()
                 }
             }
@@ -142,6 +144,7 @@ fun OnboardingScreen(
                 } else {
                     TextButton(onClick = { step = 3 }, modifier = Modifier.fillMaxWidth()) { Text("Skip for now") }
                 }
+                3 -> Button(onClick = { step = 4 }, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Continue") }
                 else -> Button(onClick = onFinish, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Open Glimpse") }
             }
         }
@@ -192,6 +195,14 @@ private fun ImmichStep(onConnected: () -> Unit) {
     StepTitle(Icons.Outlined.Cloud, "Connect to Immich", "Optional. You can do this later from Settings.")
     Spacer(Modifier.height(20.dp))
     ImmichConnectForm(onConnected = onConnected)
+}
+
+@Composable
+private fun LookStep() {
+    Spacer(Modifier.height(24.dp))
+    StepTitle(Icons.Outlined.Palette, "Make it yours", "Pick a theme and colour. You can change these any time in Settings → Appearance.")
+    Spacer(Modifier.height(20.dp))
+    AppearancePicker()
 }
 
 @Composable
