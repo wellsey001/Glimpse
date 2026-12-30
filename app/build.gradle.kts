@@ -60,6 +60,10 @@ android {
     buildFeatures {
         compose = true
     }
+    // Compress the AI engine's native libraries in the APK (much smaller download).
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
 }
 
 dependencies {
