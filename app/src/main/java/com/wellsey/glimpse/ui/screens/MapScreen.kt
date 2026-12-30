@@ -113,19 +113,44 @@ fun MapScreen(
     onOpenPlace: (title: String, items: List<MediaItem>) -> Unit,
     onOpenSingle: (MediaItem) -> Unit,
 ) {
-    val context = LocalContext.current
     val media by vm.visibleMedia.collectAsStateWithLifecycle()
     val geo by vm.geo.collectAsStateWithLifecycle()
     val progress by vm.geoProgress.collectAsStateWithLifecycle()
-    val dark = isSystemInDarkTheme()
-    val fill = MaterialTheme.colorScheme.primary.toArgb()
-    val onFill = MaterialTheme.colorScheme.onPrimary.toArgb()
 
     LaunchedEffect(media) { vm.indexLocations() }
 
     val points = remember(media, geo) {
         media.mapNotNull { m -> geo[m.id]?.let { m to it } }
     }
+    val p = progress
+    PhotoMap(
+        points = points,
+        label = when {
+            p != null -> "Finding photo locations… ${p.first} / ${p.second}"
+            points.isEmpty() && geo.isEmpty() && media.isNotEmpty() -> "No photos with a location yet"
+            else -> "${points.size} photos with a location"
+        },
+        busy = p != null,
+        onOpenPlace = onOpenPlace,
+        onOpenSingle = onOpenSingle,
+    )
+}
+
+/** OpenStreetMap with a bubble per group of nearby photos. Tap a bubble to open those photos. */
+@Composable
+fun PhotoMap(
+    points: List<Pair<MediaItem, Geo>>,
+    label: String,
+    busy: Boolean,
+    onOpenPlace: (title: String, items: List<MediaItem>) -> Unit,
+    onOpenSingle: (MediaItem) -> Unit,
+    modifier: Modifier = Modifier,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
+) {
+    val context = LocalContext.current
+    val dark = isSystemInDarkTheme()
+    val fill = MaterialTheme.colorScheme.primary.toArgb()
+    val onFill = MaterialTheme.colorScheme.onPrimary.toArgb()
     var zoom by remember { mutableIntStateOf(3) }
     var fitted by remember { mutableStateOf(false) }
     val openPlace by rememberUpdatedState(onOpenPlace)
@@ -192,7 +217,7 @@ fun MapScreen(
         }
         mapView.invalidate()
 
-        if (!fitted && points.isNotEmpty() && progress == null) {
+        if (!fitted && points.isNotEmpty() && !busy) {
             fitted = true
             mapView.post {
                 if (points.size == 1) {
@@ -206,23 +231,16 @@ fun MapScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(modifier.fillMaxSize()) {
         AndroidView(factory = { mapView }, modifier = Modifier.fillMaxSize())
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(top = 12.dp),
+                .then(if (topPadding == 0.dp) Modifier.statusBarsPadding() else Modifier)
+                .padding(top = 12.dp + topPadding),
         ) {
-            val p = progress
-            val label = when {
-                p != null -> "Finding photo locations… ${p.first} / ${p.second}"
-                points.isEmpty() && geo.isEmpty() && media.isNotEmpty() ->
-                    "No photos with a location yet"
-                else -> "${points.size} photos with a location"
-            }
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
@@ -232,7 +250,7 @@ fun MapScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 ) {
-                    if (p != null) {
+                    if (busy) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                     }

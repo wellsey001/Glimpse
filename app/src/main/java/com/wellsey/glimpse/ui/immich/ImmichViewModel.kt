@@ -50,7 +50,11 @@ class ImmichViewModel(app: Application) : AndroidViewModel(app) {
     init {
         // Start again whenever the user connects to (or leaves) a server.
         viewModelScope.launch {
-            Immich.account.drop(1).collect { refresh() }
+            Immich.account.drop(1).collect {
+                _albums.value = null; _people.value = null; _cities.value = null; _markers.value = null
+                _memories.value = emptyList(); _collection.value = null
+                refresh()
+            }
         }
     }
 
@@ -72,6 +76,7 @@ class ImmichViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         loadMore(reset = true)
+        loadMemories()
     }
 
     /** Fetches the next page (called as the grid nears the bottom). */
@@ -83,6 +88,7 @@ class ImmichViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val res = Immich.timeline(page)
                 motionParts += res.hiddenIds
+                Immich.noteFavourites(res.assets)
                 val fresh = res.assets.map(Immich::toMediaItem)
                 val base = if (reset) emptyList() else _items.value
                 val seen = base.mapTo(HashSet()) { it.id }
@@ -100,8 +106,234 @@ class ImmichViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** Opens the viewer on the timeline. */
     fun openViewer(index: Int) {
         viewerIndex = index
+        viewerFromCollection = false
+    }
+
+    /** Opens the viewer on the collection on screen (album, person, search…). */
+    fun openCollectionViewer(index: Int) {
+        viewerIndex = index
+        viewerFromCollection = true
+    }
+
+    /** True when the viewer is showing [collection] rather than the timeline. */
+    var viewerFromCollection = false
+
+    fun say(text: String) {
+        _messages.tryEmit(text)
+    }
+
+    private fun fail(e: Exception, fallback: String) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        say(e.message ?: fallback)
+    }
+
+    // ================================================================ collections (album, person, place, search…)
+
+    sealed interface Source {
+        val title: String
+        data class Album(val id: String, override val title: String) : Source
+        data class Person(val id: String, override val title: String) : Source
+        data class City(val name: String) : Source { override val title get() = name }
+        data class Search(val query: String) : Source { override val title get() = "Search" }
+        data class Ids(override val title: String, val ids: List<String>) : Source
+        data class Fixed(override val title: String, val assets: List<com.wellsey.glimpse.data.immich.ImmichAsset>) : Source
+    }
+
+    data class Collection(
+        val source: Source,
+        val items: List<MediaItem> = emptyList(),
+        val loading: Boolean = false,
+        val error: String? = null,
+        val next: Int? = null,
+    )
+
+    private val _collection = MutableStateFlow<Collection?>(null)
+    val collection: StateFlow<Collection?> = _collection.asStateFlow()
+    private var collectionJob: Job? = null
+
+    fun openCollection(source: Source) {
+        collectionJob?.cancel()
+        _collection.value = Collection(source, next = 1)
+        if (source is Source.Search && source.query.isBlank()) {
+            _collection.value = Collection(source)
+            return
+        }
+        if (source is Source.Fixed) {
+            // Already have everything (e.g. a memory): show it straight away.
+            Immich.noteFavourites(source.assets)
+            _collection.value = Collection(source, items = source.assets.map(Immich::toMediaItem))
+            return
+        }
+        loadCollection()
+    }
+
+    fun loadCollection() {
+        val c = _collection.value ?: return
+        val page = c.next ?: return
+        if (collectionJob?.isActive == true) return
+        collectionJob = viewModelScope.launch {
+            _collection.value = c.copy(loading = true, error = null)
+            try {
+                val (assets, next) = when (val s = c.source) {
+                    is Source.Album -> Immich.albumAssets(s.id) to null
+                    is Source.Person -> Immich.personAssets(s.id, page).let { it.assets to it.next }
+                    is Source.City -> Immich.cityAssets(s.name, page).let { it.assets to it.next }
+                    is Source.Search -> Immich.smartSearch(s.query, page).let { it.assets to it.next }
+                    is Source.Ids -> Immich.assets(s.ids.take(400)) to null
+                    is Source.Fixed -> s.assets to null
+                }
+                Immich.noteFavourites(assets)
+                val fresh = assets.map(Immich::toMediaItem)
+                val now = _collection.value ?: return@launch
+                if (now.source != c.source) return@launch
+                val seen = now.items.mapTo(HashSet()) { it.id }
+                _collection.value = now.copy(items = now.items + fresh.filter { seen.add(it.id) }, loading = false, next = next)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _collection.value = _collection.value?.copy(loading = false, error = e.message ?: "Couldn't load")
+            }
+        }
+    }
+
+    /** Runs a new smart search. */
+    fun search(query: String) = openCollection(Source.Search(query.trim()))
+
+    // ================================================================ albums
+
+    private val _albums = MutableStateFlow<List<Immich.Album>?>(null)
+    val albums: StateFlow<List<Immich.Album>?> = _albums.asStateFlow()
+
+    fun loadAlbums() {
+        viewModelScope.launch {
+            try { _albums.value = Immich.albums() } catch (e: Exception) { fail(e, "Couldn't load albums"); if (_albums.value == null) _albums.value = emptyList() }
+        }
+    }
+
+    fun createAlbum(name: String, items: List<MediaItem> = emptyList(), done: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                Immich.createAlbum(name.trim().ifBlank { "New album" }, items.mapNotNull(Immich::assetIdOf))
+                say(if (items.isEmpty()) "Album created" else "Added ${count(items)} to \"${name.trim()}\"")
+                loadAlbums()
+                done()
+            } catch (e: Exception) { fail(e, "Couldn't create the album") }
+        }
+    }
+
+    fun addToAlbum(album: Immich.Album, items: List<MediaItem>, done: () -> Unit = {}) {
+        viewModelScope.launch {
+            try {
+                Immich.addToAlbum(album.id, items.mapNotNull(Immich::assetIdOf))
+                say("Added ${count(items)} to \"${album.name}\"")
+                loadAlbums()
+                done()
+            } catch (e: Exception) { fail(e, "Couldn't add to the album") }
+        }
+    }
+
+    /** Moves photos out of the album on screen into another one. */
+    fun moveToAlbum(album: Immich.Album, items: List<MediaItem>, done: () -> Unit = {}) {
+        val from = (_collection.value?.source as? Source.Album) ?: return addToAlbum(album, items, done)
+        viewModelScope.launch {
+            try {
+                val ids = items.mapNotNull(Immich::assetIdOf)
+                Immich.addToAlbum(album.id, ids)
+                Immich.removeFromAlbum(from.id, ids)
+                dropFromCollection(items)
+                say("Moved ${count(items)} to \"${album.name}\"")
+                loadAlbums()
+                done()
+            } catch (e: Exception) { fail(e, "Couldn't move them") }
+        }
+    }
+
+    fun removeFromAlbum(items: List<MediaItem>, done: () -> Unit = {}) {
+        val from = (_collection.value?.source as? Source.Album) ?: return
+        viewModelScope.launch {
+            try {
+                Immich.removeFromAlbum(from.id, items.mapNotNull(Immich::assetIdOf))
+                dropFromCollection(items)
+                say("Removed ${count(items)} from \"${from.title}\"")
+                loadAlbums()
+                done()
+            } catch (e: Exception) { fail(e, "Couldn't remove them") }
+        }
+    }
+
+    private fun dropFromCollection(items: List<MediaItem>) {
+        val gone = items.mapTo(HashSet()) { it.id }
+        _collection.value = _collection.value?.let { c -> c.copy(items = c.items.filterNot { it.id in gone }) }
+    }
+
+    private fun count(items: List<MediaItem>) = if (items.size == 1) "1 item" else "${items.size} items"
+
+    // ================================================================ people
+
+    private val _people = MutableStateFlow<List<Immich.Person>?>(null)
+    val people: StateFlow<List<Immich.Person>?> = _people.asStateFlow()
+
+    fun loadPeople() {
+        viewModelScope.launch {
+            try { _people.value = Immich.people() } catch (e: Exception) { fail(e, "Couldn't load people"); if (_people.value == null) _people.value = emptyList() }
+        }
+    }
+
+    fun renamePerson(person: Immich.Person, name: String) {
+        viewModelScope.launch {
+            try {
+                Immich.renamePerson(person.id, name.trim())
+                _people.value = _people.value?.map { if (it.id == person.id) it.copy(name = name.trim()) else it }
+            } catch (e: Exception) { fail(e, "Couldn't rename") }
+        }
+    }
+
+    // ================================================================ places
+
+    private val _cities = MutableStateFlow<List<Immich.City>?>(null)
+    val cities: StateFlow<List<Immich.City>?> = _cities.asStateFlow()
+    private val _markers = MutableStateFlow<List<Immich.MapPoint>?>(null)
+    val markers: StateFlow<List<Immich.MapPoint>?> = _markers.asStateFlow()
+
+    fun loadCities() {
+        viewModelScope.launch {
+            try { _cities.value = Immich.cities() } catch (e: Exception) { fail(e, "Couldn't load places"); if (_cities.value == null) _cities.value = emptyList() }
+        }
+    }
+
+    fun loadMarkers() {
+        viewModelScope.launch {
+            try { _markers.value = Immich.mapMarkers() } catch (e: Exception) { fail(e, "Couldn't load the map"); if (_markers.value == null) _markers.value = emptyList() }
+        }
+    }
+
+    // ================================================================ memories
+
+    private val _memories = MutableStateFlow<List<Immich.Memory>>(emptyList())
+    val memories: StateFlow<List<Immich.Memory>> = _memories.asStateFlow()
+
+    fun loadMemories() {
+        viewModelScope.launch {
+            _memories.value = runCatching { Immich.memories() }.getOrDefault(emptyList())
+        }
+    }
+
+    // ================================================================ favourites
+
+    val favourites: StateFlow<Set<Long>> = Immich.favourites
+
+    fun toggleFavourite(items: List<MediaItem>) {
+        if (items.isEmpty()) return
+        val on = items.any { it.id !in favourites.value }
+        viewModelScope.launch {
+            try {
+                Immich.setFavourite(items.mapNotNull(Immich::assetIdOf), on)
+                val ids = items.map { it.id }
+                Immich.favourites.value = if (on) Immich.favourites.value + ids else Immich.favourites.value - ids.toSet()
+            } catch (e: Exception) { fail(e, "Couldn't change favourites") }
+        }
     }
 
     /** Downloads the original and opens the share sheet. */

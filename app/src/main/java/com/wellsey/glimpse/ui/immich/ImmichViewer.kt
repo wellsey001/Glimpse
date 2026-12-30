@@ -21,6 +21,12 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.outlined.FavoriteBorder
+import androidx.compose.material.icons.outlined.LibraryAdd
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -59,7 +65,13 @@ import kotlin.math.abs
 fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
     // No snow or lights over photos and videos.
     com.wellsey.glimpse.HideSeasonal()
-    val items by vm.items.collectAsStateWithLifecycle()
+    val timeline by vm.items.collectAsStateWithLifecycle()
+    val collection by vm.collection.collectAsStateWithLifecycle()
+    val fromCollection = remember { vm.viewerFromCollection }
+    val items = if (fromCollection) collection?.items.orEmpty() else timeline
+    val favourites by vm.favourites.collectAsStateWithLifecycle()
+    var menu by remember { mutableStateOf(false) }
+    var picking by remember { mutableStateOf(false) }
     if (items.isEmpty()) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -75,7 +87,9 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
     // Keep loading the timeline as you swipe towards the end of what's loaded.
     LaunchedEffect(pager.settledPage, items.size) {
         vm.viewerIndex = pager.settledPage
-        if (pager.settledPage >= items.size - 20) vm.loadMore()
+        if (pager.settledPage >= items.size - 20) {
+            if (fromCollection) vm.loadCollection() else vm.loadMore()
+        }
     }
 
     val view = LocalView.current
@@ -94,6 +108,16 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
             val window = (view.context as? Activity)?.window ?: return@onDispose
             WindowCompat.getInsetsController(window, view).show(WindowInsetsCompat.Type.systemBars())
         }
+    }
+
+    if (picking && current != null) {
+        AlbumPickerDialog(
+            vm = vm,
+            title = "Add to album",
+            onDismiss = { picking = false },
+            onPick = { album -> picking = false; vm.addToAlbum(album, listOf(current)) },
+            onCreate = { name -> picking = false; vm.createAlbum(name, listOf(current)) },
+        )
     }
 
     Box(
@@ -183,11 +207,31 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
                         )
                     }
                 }
+                val fav = current != null && current.id in favourites
+                IconButton(onClick = { current?.let { vm.toggleFavourite(listOf(it)) } }) {
+                    Icon(
+                        if (fav) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                        if (fav) "Remove from favourites" else "Favourite",
+                        tint = Color.White,
+                    )
+                }
                 IconButton(onClick = { current?.let(vm::share) }) {
                     Icon(Icons.Outlined.Share, "Share", tint = Color.White)
                 }
-                IconButton(onClick = { current?.let(vm::download) }) {
-                    Icon(Icons.Outlined.Download, "Save to phone", tint = Color.White)
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More", tint = Color.White) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Add to album") },
+                            leadingIcon = { Icon(Icons.Outlined.LibraryAdd, null) },
+                            onClick = { menu = false; picking = true },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Save to phone") },
+                            leadingIcon = { Icon(Icons.Outlined.Download, null) },
+                            onClick = { menu = false; current?.let(vm::download) },
+                        )
+                    }
                 }
             }
         }

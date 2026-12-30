@@ -117,6 +117,8 @@ private object Routes {
     const val IMMICH_CONNECT = "immich-connect"
     const val IMMICH_VIEWER = "immich-viewer"
     const val BACKUP = "backup"
+    const val IMMICH_COLLECTION = "immich-collection"
+    const val IMMICH_SEARCH = "immich-search"
 }
 
 @Composable
@@ -293,6 +295,9 @@ private fun Gallery(vm: GalleryViewModel) {
                 immich = immich,
                 onImmichConnect = { nav.navigate(Routes.IMMICH_CONNECT) },
                 onBackup = { nav.navigate(Routes.BACKUP) },
+                onImmichCollection = { nav.navigate(Routes.IMMICH_COLLECTION) },
+                onImmichCollectionViewer = { nav.navigate(Routes.IMMICH_VIEWER) },
+                onImmichSearch = { nav.navigate(Routes.IMMICH_SEARCH) },
                 onImmichOpen = { index ->
                     immich.openViewer(index)
                     nav.navigate(Routes.IMMICH_VIEWER)
@@ -344,6 +349,23 @@ private fun Gallery(vm: GalleryViewModel) {
                 gallery = vm,
                 onBack = { nav.popBackStack() },
                 onConnect = { nav.navigate(Routes.IMMICH_CONNECT) },
+            )
+        }
+        composable(Routes.IMMICH_COLLECTION) {
+            com.wellsey.glimpse.ui.immich.ImmichCollectionScreen(
+                gallery = vm,
+                vm = immich,
+                onBack = { nav.popBackStack() },
+                onOpenViewer = { nav.navigate(Routes.IMMICH_VIEWER) },
+            )
+        }
+        composable(Routes.IMMICH_SEARCH) {
+            com.wellsey.glimpse.ui.immich.ImmichCollectionScreen(
+                gallery = vm,
+                vm = immich,
+                onBack = { nav.popBackStack() },
+                onOpenViewer = { nav.navigate(Routes.IMMICH_VIEWER) },
+                search = true,
             )
         }
         composable(Routes.IMMICH_VIEWER) {
