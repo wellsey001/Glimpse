@@ -1,5 +1,15 @@
 package com.wellsey.glimpse.ui.screens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -45,18 +55,48 @@ import java.util.Locale
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SearchScreen(vm: GalleryViewModel, onOpen: (List<MediaItem>, Int) -> Unit) {
+fun SearchScreen(
+    vm: GalleryViewModel,
+    onOpen: (List<MediaItem>, Int) -> Unit,
+    onOpenCollection: (String, List<MediaItem>) -> Unit = { _, _ -> },
+    onSmartFeatures: () -> Unit = {},
+) {
     val media by vm.visibleMedia.collectAsStateWithLifecycle()
     val favorites by vm.favorites.ids.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
-    val results by produceState(initialValue = emptyList<MediaItem>(), query, media, favorites) {
+    val models by com.wellsey.glimpse.ai.Models.state.collectAsStateWithLifecycle()
+    val smart = models[com.wellsey.glimpse.ai.AiFeature.Search] == com.wellsey.glimpse.ai.ModelState.Ready
+    val indexVersion by com.wellsey.glimpse.ai.SmartIndex.version.collectAsStateWithLifecycle()
+    val indexing by com.wellsey.glimpse.ai.SmartIndex.progress.collectAsStateWithLifecycle()
+
+    val results by produceState(initialValue = emptyList<MediaItem>(), query, media, favorites, smart) {
         if (query.isBlank()) {
             value = emptyList()
         } else {
-            delay(150) // wait for typing to pause
-            value = withContext(Dispatchers.Default) { search(media, favorites, query) }
+            delay(250) // wait for typing to pause
+            val byName = withContext(Dispatchers.Default) { search(media, favorites, query) }
+            value = byName
+            // Then add photos that match the description (on-device MobileCLIP).
+            if (smart && query.trim().length >= 3) {
+                val byId = media.associateBy { it.id }
+                val matches = runCatching {
+                    com.wellsey.glimpse.ai.SmartIndex.search(query, byId.keys)
+                }.getOrDefault(emptyList())
+                val seen = byName.mapTo(HashSet()) { it.id }
+                value = byName + matches.mapNotNull { byId[it.first] }.filter { seen.add(it.id) }
+            }
         }
+    }
+
+    // Smart categories (food, pets, beaches…) for the empty search screen.
+    val categories by produceState(initialValue = emptyList<Pair<String, List<MediaItem>>>(), smart, indexVersion / 200, media) {
+        if (!smart) { value = emptyList(); return@produceState }
+        val byId = media.associateBy { it.id }
+        value = runCatching { com.wellsey.glimpse.ai.SmartIndex.categories() }.getOrDefault(emptyMap())
+            .map { (label, ids) -> label to ids.mapNotNull { byId[it] } }
+            .filter { it.second.size >= 3 }
+            .sortedByDescending { it.second.size }
     }
     val years = remember(media) {
         media.map { localDate(it.dateTaken).year }.distinct().sortedDescending()
@@ -91,7 +131,53 @@ fun SearchScreen(vm: GalleryViewModel, onOpen: (List<MediaItem>, Int) -> Unit) {
             }
         }
         when {
-            query.isBlank() -> EmptyState("Try a month like \"June\", a year, an album name, or \"videos\".")
+            query.isBlank() -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (smart && categories.isNotEmpty()) {
+                    Text(
+                        "Things",
+                        style = MaterialTheme.typography.titleSmall,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp),
+                    )
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(categories, key = { it.first }) { (label, items) ->
+                            CategoryTile(label, items) { onOpenCollection(label, items) }
+                        }
+                    }
+                }
+                if (smart && indexing.running) {
+                    Text(
+                        "Getting photos ready for smart search… ${indexing.done} of ${indexing.total}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(16.dp),
+                    )
+                }
+                if (!smart) {
+                    androidx.compose.material3.Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth().padding(12.dp).clickable(onClick = onSmartFeatures),
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            Text("Search by what's in your photos", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "Turn on smart categories and description search — runs on your phone. Tap to set up.",
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                    }
+                }
+                Text(
+                    if (smart) "Describe a photo — \"dog on the beach\" — or try a month, a year, an album name or \"videos\"."
+                    else "Try a month like \"June\", a year, an album name, or \"videos\".",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(24.dp),
+                )
+            }
             results.isEmpty() -> EmptyState("No matches for \"$query\"")
             else -> {
                 Text(
@@ -150,4 +236,36 @@ private fun search(media: List<MediaItem>, favorites: Set<Long>, query: String):
         matcher
     }
     return media.filter { m -> matchers.all { it(m) } }
+}
+
+
+@Composable
+private fun CategoryTile(label: String, items: List<MediaItem>, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(width = 120.dp, height = 140.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+    ) {
+        val cover = items.first()
+        coil.compose.AsyncImage(
+            model = com.wellsey.glimpse.data.MediaThumb(cover.uri, cover.dateModified),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(androidx.compose.ui.graphics.Brush.verticalGradient(
+                    listOf(androidx.compose.ui.graphics.Color.Transparent, androidx.compose.ui.graphics.Color(0xAA000000)),
+                    startY = 180f,
+                ))
+        )
+        Column(Modifier.align(Alignment.BottomStart).padding(10.dp)) {
+            Text(label, color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleSmall)
+            Text("${items.size}", color = androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
+        }
+    }
 }

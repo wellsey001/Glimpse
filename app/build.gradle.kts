@@ -24,6 +24,8 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.0.$buildNumber"
+        // Only 64-bit ARM phones: keeps the on-device AI libraries from bloating the APK.
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
 
     signingConfigs {
@@ -94,4 +96,7 @@ dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     // Background backup
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    // On-device AI: running the downloaded models, and face detection (built in)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.20.0")
+    implementation("com.google.mlkit:face-detection:16.1.7")
 }

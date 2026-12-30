@@ -118,6 +118,7 @@ private object Routes {
     const val IMMICH_VIEWER = "immich-viewer"
     const val BACKUP = "backup"
     const val APPEARANCE = "appearance"
+    const val SMART = "smart"
     const val IMMICH_COLLECTION = "immich-collection"
     const val IMMICH_SEARCH = "immich-search"
 }
@@ -299,6 +300,7 @@ private fun Gallery(vm: GalleryViewModel) {
                 onImmichCollection = { nav.navigate(Routes.IMMICH_COLLECTION) },
                 onImmichCollectionViewer = { nav.navigate(Routes.IMMICH_VIEWER) },
                 onImmichSearch = { nav.navigate(Routes.IMMICH_SEARCH) },
+                onSmartFeatures = { nav.navigate(Routes.SMART) },
                 onImmichOpen = { index ->
                     immich.openViewer(index)
                     nav.navigate(Routes.IMMICH_VIEWER)
@@ -341,7 +343,11 @@ private fun Gallery(vm: GalleryViewModel) {
                 onImmich = { nav.navigate(Routes.IMMICH_CONNECT) },
                 onBackup = { nav.navigate(Routes.BACKUP) },
                 onAppearance = { nav.navigate(Routes.APPEARANCE) },
+                onSmartFeatures = { nav.navigate(Routes.SMART) },
             )
+        }
+        composable(Routes.SMART) {
+            com.wellsey.glimpse.ui.screens.SmartFeaturesScreen(onBack = { nav.popBackStack() })
         }
         composable(Routes.APPEARANCE) {
             com.wellsey.glimpse.ui.screens.AppearanceScreen(onBack = { nav.popBackStack() })

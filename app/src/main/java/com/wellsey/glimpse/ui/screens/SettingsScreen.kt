@@ -32,7 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -> Unit = {}, onAppearance: () -> Unit = {}) {
+fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -> Unit = {}, onAppearance: () -> Unit = {}, onSmartFeatures: () -> Unit = {}) {
     val context = LocalContext.current
     var opening by remember { mutableStateOf(Opening.isOn(context)) }
     val version = remember {
@@ -54,6 +54,11 @@ fun SettingsScreen(onBack: () -> Unit, onImmich: () -> Unit = {}, onBackup: () -
                 headlineContent = { Text("Appearance") },
                 supportingContent = { Text("Theme ${themeMode.label} · Colour ${themePalette.label}") },
                 modifier = Modifier.clickable(onClick = onAppearance),
+            )
+            ListItem(
+                headlineContent = { Text("Smart features") },
+                supportingContent = { Text("Categories, search by description, subject cutout, faces — on your phone") },
+                modifier = Modifier.clickable(onClick = onSmartFeatures),
             )
             val immichAccount by com.wellsey.glimpse.data.immich.Immich.account.collectAsStateWithLifecycle()
             ListItem(
