@@ -57,6 +57,8 @@ import kotlin.math.abs
 /** Full-screen photos and videos from the Immich server. Swipe sideways to browse, down to close. */
 @Composable
 fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
+    // No snow or lights over photos and videos.
+    com.wellsey.glimpse.HideSeasonal()
     val items by vm.items.collectAsStateWithLifecycle()
     if (items.isEmpty()) {
         LaunchedEffect(Unit) { onBack() }
