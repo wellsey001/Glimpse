@@ -91,6 +91,7 @@ fun HomeScreen(
     onImmichCollectionViewer: () -> Unit = {},
     onImmichSearch: () -> Unit = {},
     onSmartFeatures: () -> Unit = {},
+    onPeople: () -> Unit = {},
 ) {
     var tab by rememberSaveable { mutableStateOf(HomeTab.Photos) }
     val photosGrid = rememberLazyGridState()
@@ -125,7 +126,7 @@ fun HomeScreen(
                     onOpenPlace = onOpenPlace,
                     onOpenSingle = { item -> onOpen(listOf(item), 0) },
                 )
-                HomeTab.Search -> SearchScreen(vm, onOpen, onOpenPlace, onSmartFeatures)
+                HomeTab.Search -> SearchScreen(vm, onOpen, onOpenPlace, onSmartFeatures, onPeople)
                 HomeTab.Immich -> immich?.let {
                     com.wellsey.glimpse.ui.immich.ImmichTab(vm, it, onImmichConnect, onImmichOpen, onBackup, onImmichCollection, onImmichCollectionViewer, onImmichSearch)
                 }

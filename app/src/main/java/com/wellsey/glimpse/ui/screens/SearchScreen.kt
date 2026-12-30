@@ -60,6 +60,7 @@ fun SearchScreen(
     onOpen: (List<MediaItem>, Int) -> Unit,
     onOpenCollection: (String, List<MediaItem>) -> Unit = { _, _ -> },
     onSmartFeatures: () -> Unit = {},
+    onPeople: () -> Unit = {},
 ) {
     val media by vm.visibleMedia.collectAsStateWithLifecycle()
     val favorites by vm.favorites.ids.collectAsStateWithLifecycle()
@@ -87,6 +88,14 @@ fun SearchScreen(
                 value = byName + matches.mapNotNull { byId[it.first] }.filter { seen.add(it.id) }
             }
         }
+    }
+
+    // People found on the phone (on-device face grouping).
+    val peopleReady = models[com.wellsey.glimpse.ai.AiFeature.People] == com.wellsey.glimpse.ai.ModelState.Ready
+    val peopleVersion by com.wellsey.glimpse.ai.People.version.collectAsStateWithLifecycle()
+    val people by produceState(initialValue = emptyList<com.wellsey.glimpse.ai.PersonGroup>(), peopleReady, peopleVersion / 50, media) {
+        value = if (!peopleReady) emptyList()
+        else runCatching { com.wellsey.glimpse.ai.People.groups(media.mapTo(HashSet()) { it.id }) }.getOrDefault(emptyList())
     }
 
     // Smart categories (food, pets, beaches…) for the empty search screen.
@@ -132,6 +141,34 @@ fun SearchScreen(
         }
         when {
             query.isBlank() -> Column(Modifier.verticalScroll(rememberScrollState())) {
+                if (people.isNotEmpty()) {
+                    androidx.compose.foundation.layout.Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 12.dp),
+                    ) {
+                        Text("People", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.TextButton(onClick = onPeople) { Text("See all") }
+                    }
+                    LazyRow(
+                        contentPadding = PaddingValues(horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        items(people.take(15), key = { it.key }) { g ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                modifier = Modifier.size(width = 72.dp, height = 100.dp).clickable { openGroup(g, media, onOpenCollection) },
+                            ) {
+                                FaceCrop(g.cover, Modifier.size(64.dp))
+                                Text(
+                                    g.name.ifEmpty { " " },
+                                    style = MaterialTheme.typography.labelMedium,
+                                    maxLines = 1,
+                                    modifier = Modifier.padding(top = 4.dp),
+                                )
+                            }
+                        }
+                    }
+                }
                 if (smart && categories.isNotEmpty()) {
                     Text(
                         "Things",

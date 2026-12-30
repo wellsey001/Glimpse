@@ -18,6 +18,7 @@ class GlimpseApp : Application(), ImageLoaderFactory {
         com.wellsey.glimpse.data.immich.Backup.init(this)
         com.wellsey.glimpse.ai.Models.init(this)
         com.wellsey.glimpse.ai.SmartIndex.init(this)
+        com.wellsey.glimpse.ai.People.init(this)
         // OpenStreetMap asks every app to identify itself; tiles are cached in app storage.
         val osm = Configuration.getInstance()
         osm.setUserAgentValue(packageName)

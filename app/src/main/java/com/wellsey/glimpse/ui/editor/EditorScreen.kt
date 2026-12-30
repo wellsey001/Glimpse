@@ -70,7 +70,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private enum class Tool(val label: String) { Crop("Crop"), Adjust("Adjust"), Filters("Filters") }
+private enum class Tool(val label: String) { Crop("Crop"), Adjust("Adjust"), Filters("Filters"), Faces("Faces") }
+
+/** A face found in the photo (0..1 of the untouched picture) and whether to blur it. */
+private data class FaceSpot(val box: android.graphics.RectF, val on: Boolean)
 
 private data class AspectOption(val label: String, val ratio: Float?, val original: Boolean = false)
 
@@ -111,9 +114,19 @@ fun EditorScreen(vm: GalleryViewModel, item: MediaItem, onClose: () -> Unit) {
     var confirmDiscard by remember { mutableStateOf(false) }
     var showSave by remember { mutableStateOf(false) }
 
-    val edited = rotation != 0 || flip || cropRect != FULL_RECT || !adjust.isDefault || filter != PhotoFilter.None
+    // Faces tool: found faces, which to blur, and how.
+    var faces by remember { mutableStateOf<List<FaceSpot>?>(null) }
+    var findingFaces by remember { mutableStateOf(false) }
+    var pixelate by remember { mutableStateOf(false) }
+    val blurBoxes = faces.orEmpty().filter { it.on }.map { it.box }
 
-    val transformed = remember(source, rotation, flip) { source?.let { transform(it, rotation, flip) } }
+    val edited = rotation != 0 || flip || cropRect != FULL_RECT || !adjust.isDefault || filter != PhotoFilter.None ||
+        blurBoxes.isNotEmpty()
+
+    val blurred = remember(source, blurBoxes, pixelate) {
+        source?.let { if (blurBoxes.isEmpty()) it else com.wellsey.glimpse.ai.Faces.blur(it, blurBoxes, pixelate) }
+    }
+    val transformed = remember(blurred, rotation, flip) { blurred?.let { transform(it, rotation, flip) } }
     val imageSize = transformed?.let { IntSize(it.width, it.height) } ?: IntSize.Zero
     val displayed = remember(transformed, cropRect, tool) {
         transformed?.let { if (tool == Tool.Crop) it else crop(it, cropRect) }
@@ -138,7 +151,8 @@ fun EditorScreen(vm: GalleryViewModel, item: MediaItem, onClose: () -> Unit) {
     /** Builds the finished picture, no bigger than [maxSide] pixels, or null if it fails. */
     suspend fun render(maxSide: Int = SAVE_MAX): android.graphics.Bitmap? = withContext(Dispatchers.Default) {
         runCatching {
-            val full = decodeBitmap(context, item.uri, maxSide)
+            val decoded = decodeBitmap(context, item.uri, maxSide)
+            val full = if (blurBoxes.isEmpty()) decoded else com.wellsey.glimpse.ai.Faces.blur(decoded, blurBoxes, pixelate)
             val t = transform(full, rotation, flip)
             val c = crop(t, cropRect)
             if (adjust.isDefault && filter == PhotoFilter.None) c else applyColor(c, matrix)
@@ -327,6 +341,28 @@ fun EditorScreen(vm: GalleryViewModel, item: MediaItem, onClose: () -> Unit) {
                         }
                     }
 
+                    Tool.Faces -> FacesPanel(
+                        source = source,
+                        faces = faces,
+                        finding = findingFaces,
+                        pixelate = pixelate,
+                        onFind = {
+                            val bmp = source
+                            if (bmp != null && !findingFaces) {
+                                findingFaces = true
+                                scope.launch {
+                                    val found = runCatching { com.wellsey.glimpse.ai.Faces.find(bmp) }.getOrNull()
+                                    findingFaces = false
+                                    if (found == null) vm.message("Couldn't look for faces")
+                                    faces = found.orEmpty().map { FaceSpot(it.box, true) }
+                                }
+                            }
+                        },
+                        onToggle = { i -> faces = faces?.mapIndexed { j, f -> if (j == i) f.copy(on = !f.on) else f } },
+                        onAll = { on -> faces = faces?.map { it.copy(on = on) } },
+                        onPixelate = { pixelate = it },
+                    )
+
                     Tool.Filters -> FilterStrip(
                         source = source,
                         selected = filter,
@@ -458,3 +494,88 @@ private fun fullSizeLimit(width: Int, height: Int): Int {
     return if (pixels <= maxPixels) longest
     else (longest * kotlin.math.sqrt(maxPixels.toDouble() / pixels)).toInt().coerceAtLeast(SAVE_MAX)
 }
+
+
+@Composable
+private fun FacesPanel(
+    source: android.graphics.Bitmap?,
+    faces: List<FaceSpot>?,
+    finding: Boolean,
+    pixelate: Boolean,
+    onFind: () -> Unit,
+    onToggle: (Int) -> Unit,
+    onAll: (Boolean) -> Unit,
+    onPixelate: (Boolean) -> Unit,
+) {
+    // Look straight away the first time the tool opens.
+    androidx.compose.runtime.LaunchedEffect(source) { if (faces == null && source != null) onFind() }
+    Column(verticalArrangement = Arrangement.Center, modifier = Modifier.fillMaxSize()) {
+        when {
+            finding || faces == null -> Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                androidx.compose.foundation.layout.Spacer(Modifier.size(12.dp))
+                Text("Looking for faces…")
+            }
+            faces.isEmpty() -> Text("No faces found in this photo", modifier = Modifier.padding(horizontal = 16.dp))
+            else -> {
+                val crops = remember(source, faces.size) {
+                    faces.map { f ->
+                        source?.let { b ->
+                            val l = (f.box.left * b.width).toInt().coerceIn(0, b.width - 1)
+                            val t = (f.box.top * b.height).toInt().coerceIn(0, b.height - 1)
+                            val w = ((f.box.right - f.box.left) * b.width).toInt().coerceIn(1, b.width - l)
+                            val h = ((f.box.bottom - f.box.top) * b.height).toInt().coerceIn(1, b.height - t)
+                            runCatching { android.graphics.Bitmap.createBitmap(b, l, t, w, h).asImageBitmap() }.getOrNull()
+                        }
+                    }
+                }
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    items(faces.size) { i ->
+                        val f = faces[i]
+                        Box(
+                            Modifier
+                                .size(56.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .faceRing(f.on)
+                                .clickable { onToggle(i) },
+                        ) {
+                            crops.getOrNull(i)?.let {
+                                Image(it, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                            }
+                            if (f.on) {
+                                Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color(0x66000000)))
+                                Icon(
+                                    androidx.compose.material.icons.Icons.Filled.BlurOn, null,
+                                    tint = androidx.compose.ui.graphics.Color.White,
+                                    modifier = Modifier.align(Alignment.Center),
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                ) {
+                    FilterChip(selected = !pixelate, onClick = { onPixelate(false) }, label = { Text("Blur") })
+                    FilterChip(selected = pixelate, onClick = { onPixelate(true) }, label = { Text("Pixelate") })
+                    val allOn = faces.all { it.on }
+                    TextButton(onClick = { onAll(!allOn) }) { Text(if (allOn) "Blur none" else "Blur all") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.faceRing(on: Boolean): Modifier = this.border(
+    width = 2.dp,
+    color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+    shape = androidx.compose.foundation.shape.CircleShape,
+)

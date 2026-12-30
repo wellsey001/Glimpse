@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,6 +84,7 @@ fun ViewerScreen(
     onBack: () -> Unit,
     onEdit: (MediaItem) -> Unit,
     onSlideshow: () -> Unit = {},
+    onCutout: (MediaItem) -> Unit = {},
 ) {
     com.wellsey.glimpse.HideSeasonal()
     val items = vm.viewerItems
@@ -259,6 +261,11 @@ fun ViewerScreen(
                                     text = { Text("Copy") },
                                     leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                                     onClick = { menu = false; vm.copyToClipboard(current) },
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("Cut out subject") },
+                                    leadingIcon = { Icon(Icons.Filled.ContentCut, null) },
+                                    onClick = { menu = false; onCutout(current) },
                                 )
                             }
                             DropdownMenuItem(

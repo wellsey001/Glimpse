@@ -53,6 +53,7 @@ import com.wellsey.glimpse.ai.AiFeature
 import com.wellsey.glimpse.ai.ModelState
 import com.wellsey.glimpse.ai.Models
 import com.wellsey.glimpse.ai.SmartIndex
+import com.wellsey.glimpse.ai.People
 import com.wellsey.glimpse.util.formatSize
 
 /** Settings → Smart features: the on-device AI, each an optional one-time download. */
@@ -125,7 +126,20 @@ fun SmartFeaturesList() {
     Card {
         Feature(Icons.Outlined.Face, "Blur faces", "Find and blur faces in the photo editor. Built in — nothing to download.")
         Feature(Icons.Outlined.Groups, "People grouping", "Group your phone's photos by the people in them, fully on your phone.")
-        Download(states[AiFeature.People], AiFeature.People)
+        Download(states[AiFeature.People], AiFeature.People, onDone = { People.start(context) }, onRemove = { People.stop(context); People.clear() })
+        if (states[AiFeature.People] == ModelState.Ready) {
+            val peopleProgress by People.progress.collectAsStateWithLifecycle()
+            Spacer(Modifier.height(10.dp))
+            if (peopleProgress.running) {
+                Text("Finding people… ${peopleProgress.done} of ${peopleProgress.total} photos", style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(4.dp))
+                LinearProgressIndicator(progress = { peopleProgress.done.toFloat() / peopleProgress.total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+            } else {
+                Text("People appear at the top of the Search tab.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TextButton(onClick = { People.start(context) }) { Text("Check for new photos") }
+            }
+        }
     }
 }
 

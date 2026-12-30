@@ -119,6 +119,8 @@ private object Routes {
     const val BACKUP = "backup"
     const val APPEARANCE = "appearance"
     const val SMART = "smart"
+    const val CUTOUT = "cutout"
+    const val PEOPLE = "people"
     const val IMMICH_COLLECTION = "immich-collection"
     const val IMMICH_SEARCH = "immich-search"
 }
@@ -301,6 +303,7 @@ private fun Gallery(vm: GalleryViewModel) {
                 onImmichCollectionViewer = { nav.navigate(Routes.IMMICH_VIEWER) },
                 onImmichSearch = { nav.navigate(Routes.IMMICH_SEARCH) },
                 onSmartFeatures = { nav.navigate(Routes.SMART) },
+                onPeople = { nav.navigate(Routes.PEOPLE) },
                 onImmichOpen = { index ->
                     immich.openViewer(index)
                     nav.navigate(Routes.IMMICH_VIEWER)
@@ -345,6 +348,21 @@ private fun Gallery(vm: GalleryViewModel) {
                 onAppearance = { nav.navigate(Routes.APPEARANCE) },
                 onSmartFeatures = { nav.navigate(Routes.SMART) },
             )
+        }
+        composable(Routes.PEOPLE) {
+            com.wellsey.glimpse.ui.screens.LocalPeopleScreen(
+                vm = vm,
+                onBack = { nav.popBackStack() },
+                onOpenCollection = { title, items ->
+                    vm.openCollection(title, items)
+                    nav.navigate(Routes.PLACE)
+                },
+            )
+        }
+        composable(Routes.CUTOUT) {
+            val item = vm.editorItem
+            if (item == null) LaunchedEffect(Unit) { nav.popBackStack() }
+            else com.wellsey.glimpse.ui.viewer.CutoutScreen(vm, item, onClose = { nav.popBackStack() })
         }
         composable(Routes.SMART) {
             com.wellsey.glimpse.ui.screens.SmartFeaturesScreen(onBack = { nav.popBackStack() })
@@ -455,6 +473,7 @@ private fun Gallery(vm: GalleryViewModel) {
                 vm = vm,
                 onBack = { nav.popBackStack() },
                 onSlideshow = { nav.navigate(Routes.SLIDESHOW) },
+                onCutout = { item -> vm.editorItem = item; nav.navigate(Routes.CUTOUT) },
                 onEdit = { item ->
                     vm.editorItem = item
                     nav.navigate(Routes.EDITOR)
