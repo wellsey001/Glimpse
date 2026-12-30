@@ -216,3 +216,23 @@ fun NameDialog(
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
 }
+
+
+/** "Move to Immich trash?" confirmation. */
+@Composable
+fun DeleteDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(if (count == 1) "Delete from Immich?" else "Delete $count items from Immich?") },
+        text = {
+            Text(
+                "They'll move to the trash on your Immich server, where you can restore them for 30 days " +
+                    "(or however long your server keeps its trash). Copies on this phone aren't touched."
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onDismiss(); onConfirm() }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}

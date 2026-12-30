@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.DriveFileMove
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.outlined.ImageSearch
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.LibraryAdd
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.RemoveCircleOutline
@@ -66,6 +67,7 @@ fun ImmichCollectionScreen(
     val columns by gallery.settings.columns.collectAsStateWithLifecycle()
     var selected by remember { mutableStateOf(emptySet<Long>()) }
     var picking by remember { mutableStateOf<String?>(null) } // "add" or "move"
+    var deleting by remember { mutableStateOf(false) }
     var query by rememberSaveable {
         mutableStateOf(if (search) (vm.collection.value?.source as? Source.Search)?.query.orEmpty() else "")
     }
@@ -82,6 +84,10 @@ fun ImmichCollectionScreen(
     val items = c?.items.orEmpty()
     val chosen = remember(selected, items) { items.filter { it.id in selected } }
     val inAlbum = c?.source as? Source.Album
+
+    if (deleting) {
+        DeleteDialog(chosen.size, onDismiss = { deleting = false }) { vm.delete(chosen) { selected = emptySet() } }
+    }
 
     picking?.let { mode ->
         AlbumPickerDialog(
@@ -110,6 +116,7 @@ fun ImmichCollectionScreen(
                 SelectionBar(selected.size, onClear = { selected = emptySet() }) {
                     IconButton(onClick = { vm.toggleFavourite(chosen) }) { Icon(Icons.Filled.Favorite, "Favourite") }
                     IconButton(onClick = { picking = "add" }) { Icon(Icons.Outlined.LibraryAdd, "Add to album") }
+                    IconButton(onClick = { deleting = true }) { Icon(Icons.Outlined.Delete, "Delete") }
                     if (inAlbum != null) {
                         IconButton(onClick = { picking = "move" }) { Icon(Icons.Outlined.DriveFileMove, "Move to album") }
                         IconButton(onClick = { vm.removeFromAlbum(chosen) { selected = emptySet() } }) {

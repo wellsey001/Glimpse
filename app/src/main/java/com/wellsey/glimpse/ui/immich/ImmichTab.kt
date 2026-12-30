@@ -29,6 +29,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.CloudUpload
@@ -101,6 +102,7 @@ fun ImmichTab(
     var selected by remember { mutableStateOf(emptySet<Long>()) }
     var picking by remember { mutableStateOf(false) }
     var newAlbum by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
     val items by vm.items.collectAsStateWithLifecycle()
     val favourites by vm.favourites.collectAsStateWithLifecycle()
 
@@ -117,6 +119,9 @@ fun ImmichTab(
             onCreate = { name -> picking = false; vm.createAlbum(name, chosen) { selected = emptySet() } },
         )
     }
+    if (deleting) {
+        DeleteDialog(chosen.size, onDismiss = { deleting = false }) { vm.delete(chosen) { selected = emptySet() } }
+    }
     if (newAlbum) {
         NameDialog("New album", "", "Create", onDismiss = { newAlbum = false }, onConfirm = { vm.createAlbum(it) })
     }
@@ -128,6 +133,7 @@ fun ImmichTab(
                 SelectionBar(selected.size, onClear = { selected = emptySet() }) {
                     IconButton(onClick = { vm.toggleFavourite(chosen) }) { Icon(Icons.Filled.Favorite, "Favourite") }
                     IconButton(onClick = { picking = true }) { Icon(Icons.Outlined.LibraryAdd, "Add to album") }
+                    IconButton(onClick = { deleting = true }) { Icon(Icons.Outlined.Delete, "Delete") }
                 }
             } else Column {
                 TopAppBar(

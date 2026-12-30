@@ -409,6 +409,14 @@ object Immich {
         return out.sortedBy { it.title }
     }
 
+    // ---------------------------------------------------------------- deleting
+
+    /** Moves assets to Immich's trash (restorable from Immich for 30 days by default). */
+    suspend fun trash(ids: List<String>) {
+        if (ids.isEmpty()) return
+        deleteJson(need(), "/assets", JSONObject().put("ids", JSONArray(ids)).put("force", false))
+    }
+
     // ---------------------------------------------------------------- favourites
 
     suspend fun setFavourite(ids: List<String>, favourite: Boolean) {

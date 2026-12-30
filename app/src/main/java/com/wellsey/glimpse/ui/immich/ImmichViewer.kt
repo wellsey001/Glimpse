@@ -21,6 +21,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.FavoriteBorder
@@ -72,6 +73,7 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
     val favourites by vm.favourites.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<com.wellsey.glimpse.data.MediaItem?>(null) }
     if (items.isEmpty()) {
         LaunchedEffect(Unit) { onBack() }
         return
@@ -110,6 +112,9 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
         }
     }
 
+    deleting?.let { item ->
+        DeleteDialog(1, onDismiss = { deleting = null }) { vm.delete(listOf(item)) }
+    }
     if (picking && current != null) {
         AlbumPickerDialog(
             vm = vm,
@@ -230,6 +235,11 @@ fun ImmichViewer(vm: ImmichViewModel, onBack: () -> Unit) {
                             text = { Text("Save to phone") },
                             leadingIcon = { Icon(Icons.Outlined.Download, null) },
                             onClick = { menu = false; current?.let(vm::download) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Delete") },
+                            leadingIcon = { Icon(Icons.Outlined.Delete, null) },
+                            onClick = { menu = false; deleting = current },
                         )
                     }
                 }

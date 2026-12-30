@@ -320,6 +320,27 @@ class ImmichViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ================================================================ deleting
+
+    /** Moves photos to Immich's trash and takes them off every list on screen. */
+    fun delete(items: List<MediaItem>, done: () -> Unit = {}) {
+        if (items.isEmpty()) return
+        viewModelScope.launch {
+            try {
+                Immich.trash(items.mapNotNull(Immich::assetIdOf))
+                val gone = items.mapTo(HashSet()) { it.id }
+                _items.value = _items.value.filterNot { it.id in gone }
+                _collection.value = _collection.value?.let { c -> c.copy(items = c.items.filterNot { it.id in gone }) }
+                _memories.value = _memories.value.mapNotNull { m ->
+                    m.copy(assets = m.assets.filterNot { Immich.numericId(it.id) in gone }).takeIf { it.assets.isNotEmpty() }
+                }
+                say("Moved ${count(items)} to the Immich trash")
+                if (_albums.value != null) loadAlbums()
+                done()
+            } catch (e: Exception) { fail(e, "Couldn't delete") }
+        }
+    }
+
     // ================================================================ favourites
 
     val favourites: StateFlow<Set<Long>> = Immich.favourites
